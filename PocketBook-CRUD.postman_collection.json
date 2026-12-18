@@ -1,0 +1,407 @@
+{
+  "info": {
+    "name": "PocketBook - JSON CRUD",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run all 8 in order, one iteration, cookies enabled. Uses a temporary row. The final 404 is expected."
+  },
+  "item": [
+    {
+      "name": "1 Session",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://127.0.0.1:5051/api/session",
+          "protocol": "http",
+          "host": [
+            "127",
+            "0",
+            "0",
+            "1"
+          ],
+          "port": "5051",
+          "path": [
+            "api",
+            "session"
+          ],
+          "query": []
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"1 Session | HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  const token=pm.response.json().csrf_token;",
+              "  pm.expect(token).to.be.a('string').and.not.empty;",
+              "  pm.variables.set('pbRestToken',token);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 List December",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://127.0.0.1:5051/api/entries?month=2026-12",
+          "protocol": "http",
+          "host": [
+            "127",
+            "0",
+            "0",
+            "1"
+          ],
+          "port": "5051",
+          "path": [
+            "api",
+            "entries"
+          ],
+          "query": [
+            {
+              "key": "month",
+              "value": "2026-12"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"2 List December | HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().entries).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 Create test expense",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{pbRestToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "http://127.0.0.1:5051/api/entries",
+          "protocol": "http",
+          "host": [
+            "127",
+            "0",
+            "0",
+            "1"
+          ],
+          "port": "5051",
+          "path": [
+            "api",
+            "entries"
+          ],
+          "query": []
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"day\": \"2026-12-18\",\n  \"kind\": \"Expense\",\n  \"category\": \"Food\",\n  \"amount\": \"12.50\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"3 Create test expense | HTTP 201\", function () {",
+              "  pm.response.to.have.status(201);",
+              "  const row=pm.response.json();",
+              "  pm.expect(row.id).to.be.a('number').above(0);",
+              "  pm.variables.set('pbRestNewId',String(row.id));",
+              "  pm.variables.set('pbRestCreatedThisRun',true);",
+              "  pm.expect(row.amount).to.equal('12.50');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 Read new entry",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://127.0.0.1:5051/api/entries/{{pbRestNewId}}",
+          "protocol": "http",
+          "host": [
+            "127",
+            "0",
+            "0",
+            "1"
+          ],
+          "port": "5051",
+          "path": [
+            "api",
+            "entries",
+            "{{pbRestNewId}}"
+          ],
+          "query": []
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"pbRestCreatedThisRun\")) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"4 Read new entry | HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().amount).to.equal('12.50');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5 Update test expense",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{pbRestToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "http://127.0.0.1:5051/api/entries/{{pbRestNewId}}",
+          "protocol": "http",
+          "host": [
+            "127",
+            "0",
+            "0",
+            "1"
+          ],
+          "port": "5051",
+          "path": [
+            "api",
+            "entries",
+            "{{pbRestNewId}}"
+          ],
+          "query": []
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"day\": \"2026-12-18\",\n  \"kind\": \"Expense\",\n  \"category\": \"Food\",\n  \"amount\": \"15.75\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"pbRestCreatedThisRun\")) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"5 Update test expense | HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().amount).to.equal('15.75');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6 Verify update",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://127.0.0.1:5051/api/entries/{{pbRestNewId}}",
+          "protocol": "http",
+          "host": [
+            "127",
+            "0",
+            "0",
+            "1"
+          ],
+          "port": "5051",
+          "path": [
+            "api",
+            "entries",
+            "{{pbRestNewId}}"
+          ],
+          "query": []
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"pbRestCreatedThisRun\")) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"6 Verify update | HTTP 200\", function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().amount).to.equal('15.75');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7 Delete test expense",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "X-CSRF-Token",
+            "value": "{{pbRestToken}}"
+          }
+        ],
+        "url": {
+          "raw": "http://127.0.0.1:5051/api/entries/{{pbRestNewId}}",
+          "protocol": "http",
+          "host": [
+            "127",
+            "0",
+            "0",
+            "1"
+          ],
+          "port": "5051",
+          "path": [
+            "api",
+            "entries",
+            "{{pbRestNewId}}"
+          ],
+          "query": []
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"pbRestCreatedThisRun\")) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"7 Delete test expense | HTTP 204\", function () {",
+              "  pm.response.to.have.status(204);",
+              "  ",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8 Confirm deletion (404 expected)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "http://127.0.0.1:5051/api/entries/{{pbRestNewId}}",
+          "protocol": "http",
+          "host": [
+            "127",
+            "0",
+            "0",
+            "1"
+          ],
+          "port": "5051",
+          "path": [
+            "api",
+            "entries",
+            "{{pbRestNewId}}"
+          ],
+          "query": []
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.variables.get(\"pbRestCreatedThisRun\")) pm.execution.skipRequest();"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"8 Confirm deletion (404 expected) | HTTP 404\", function () {",
+              "  pm.response.to.have.status(404);",
+              "  pm.expect(pm.response.json().status).to.equal(404);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

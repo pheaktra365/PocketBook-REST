@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PocketBook • Monthly report</title>
+<style>
+*{box-sizing:border-box}body{max-width:1050px;margin:auto;padding:4%;font:16px/1.5 system-ui;background:#f2f4fa;color:#192746}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{letter-spacing:-1px}h2{font-size:19px;margin:0 0 16px}p{margin:10px 0}
+section,main{display:grid;gap:16px;margin-bottom:16px}section{grid-template-columns:repeat(3,1fr)}main{grid-template-columns:2fr 3fr}
+article{background:white;padding:22px;border-radius:18px;min-width:0;overflow-wrap:anywhere}
+section article:first-child{background:#263975;color:white}strong{display:block;font-size:clamp(20px,3vw,30px)}
+input,button,select,a{border:1px solid #d6dce9;border-radius:9px;padding:10px;font:inherit;background:white;color:inherit}
+label{display:block;font-size:14px;margin-bottom:12px}label>*{width:100%;margin-top:4px}
+button,a{background:#4055bf;color:white;border:none;cursor:pointer;text-decoration:none}button:hover,a:hover{background:#263975}
+progress{width:100%;accent-color:#4055bf}header{margin-bottom:20px}.Income{color:#087459}.Expense,[role=alert]{color:#b34225}
+.line{border-top:1px solid #eee;padding:12px 0}.line button{background:#fff0eb;color:#a4381b;font-size:13px}
+@media(max-width:680px){section,main{grid-template-columns:100%}section article{padding:14px}strong{float:right}}
+</style>
+{% macro fields() %}
+<input type="hidden" name="token" value="{{ session.token }}">
+<input type="hidden" name="month" value="{{ month }}">
+{% endmacro %}
+{% macro amount() %}
+<input name="amount" aria-label="Amount in USD" type="number" min="0.01" step="0.01" max="99999999.99" placeholder="0.00" required>
+{% endmacro %}
+<header><h1>PocketBook</h1><form class="row"><input type="month" name="month" aria-label="Report month" value="{{ month }}" required><button>View month</button></form></header>
+{% for msg in get_flashed_messages() %}<p role="alert">{{ msg }}</p>{% endfor %}
+<section>
+<article>Monthly net <strong>${{ (income-expense)|money }}</strong></article>
+<article>Income <strong class="Income">${{ income|money }}</strong></article>
+<article>Expenses <strong class="Expense">${{ expense|money }}</strong></article>
+</section>
+<main><article><h2>New entry</h2>
+<form method="post" action="/save">{{ fields() }}
+<label>Date<input type="date" name="day" value="{{ day }}" required></label>
+<label>Type<select name="kind"><option>Expense</option><option>Income</option></select></label>
+<label>Category<select name="category">{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select></label>
+<label>Amount in USD {{ amount() }}</label><button>Save entry</button></form></article>
+<article><h2>Spending budget · {{ month }}</h2>
+{% if budget %}
+<progress value="{{ [expense,budget]|min }}" max="{{ budget }}"></progress>
+<p>${{ expense|money }} of ${{ budget|money }} · <b>{{ 'Over by' if expense>budget else 'Left' }} ${{ (budget-expense)|abs|money }}</b></p>
+{% endif %}
+<form method="post" action="/save">{{ fields() }}<label>Monthly limit in USD {{ amount() }}</label><button name="action" value="budget">Set budget</button></form>
+<hr style="border:1px solid #eee;margin:24px 0">
+<h2>Expenses by category</h2>
+{% for name,value in spending|dictsort(by='value',reverse=true) %}
+<div class="row">{{ name }}<b>${{ value|money }}</b></div>
+<progress value="{{ value }}" max="{{ expense }}"></progress>
+{% else %}Add an expense to see the breakdown.{% endfor %}</article></main>
+<article><div class="row"><h2>Transactions · {{ month }}</h2><a href="/export?month={{ month }}">Export CSV</a></div>
+{% for r in rows %}
+<div class="row line"><span>{{ r.day }} · {{ r.category }}</span><b class="{{ r.kind }}">{{ r.kind }} ${{ r.cents|money }}</b>
+<details><summary style="cursor:pointer">Edit</summary>
+<form method="post" action="/save">{{ fields() }}
+<input type="hidden" name="entry_id" value="{{ r.id }}">
+<label>Date<input type="date" name="day" value="{{ r.day }}" required></label>
+<label>Type<select name="kind">{% for k in ['Income','Expense'] %}<option {% if k==r.kind %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+<label>Category<select name="category">{% for c in categories %}<option {% if c==r.category %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+<label>Amount in USD<input type="number" name="amount" min="0.01" step="0.01" value="{{ r.cents|money|replace(',', '') }}" required></label>
+<button>Save changes</button></form></details>
+<form method="post" action="/delete/{{ r.id }}" onsubmit="return confirm('Delete this entry?')">{{ fields() }}<button>Delete</button></form></div>
+{% else %}<p>No entries this month.</p>{% endfor %}</article></html>
